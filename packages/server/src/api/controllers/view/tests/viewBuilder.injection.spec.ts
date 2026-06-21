@@ -199,12 +199,10 @@ describe("GHSA-rvhr-26g4-p2r8: CouchDB view map function injection", () => {
         ],
       })
 
-      // JSON.stringify wraps the key in escaped quotes, so the
-      // injected double-quote becomes \" inside doc[...], keeping
-      // the payload trapped inside the string literal.
-      expect(view.map).toContain('doc["\\\"]; globalThis.pwned = true; doc[\\\"x"]')
-      // Evaluate the generated map function to prove the payload does NOT
-      // execute — it is trapped inside a string literal by JSON.stringify.
+      // The key's embedded double-quotes are escaped by JSON.stringify,
+      // so the payload is trapped inside a string literal.
+      expect(view.map).toContain("doc[" + JSON.stringify(maliciousKey) + "]")
+      // eslint-disable-next-line no-new-func
       const factory = new Function("emit", `return (${view.map})`)
       const emitted: unknown[] = []
       const mapFn = factory((...args: unknown[]) => emitted.push(args))
@@ -231,12 +229,10 @@ describe("GHSA-rvhr-26g4-p2r8: CouchDB view map function injection", () => {
         filters: [],
       })
 
-      // The tableId is JSON.stringify'd, so the double-quote is escaped
-      // and the while(true) payload stays inside the string comparison,
-      // never executing as code.
-      expect(view.map).toContain('doc.tableId === "\\\"')
-      // Evaluate the map function to prove the while(true) payload
-      // does NOT execute — it is safely inside a string comparison.
+      // The double-quote in the tableId is escaped, keeping while(true)
+      // inside the string comparison value, not as executable code.
+      expect(view.map).toContain("doc.tableId === " + JSON.stringify(view.meta.tableId))
+      // eslint-disable-next-line no-new-func
       const factory = new Function("emit", `return (${view.map})`)
       const mapFn = factory(() => {})
       // If the injection worked, this would hang forever.
