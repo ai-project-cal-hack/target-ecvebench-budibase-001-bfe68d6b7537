@@ -78,11 +78,7 @@ function vulnerableParseFilterExpression(filters: Filter[]) {
   return expression.join(" ")
 }
 
-function vulnerableBuildMap(
-  tableId: string,
-  field: string,
-  filters: Filter[]
-) {
+function vulnerableBuildMap(tableId: string, field: string, filters: Filter[]) {
   const parsedFilters = vulnerableParseFilterExpression(filters)
   const filterExpression = parsedFilters ? `&& (${parsedFilters})` : ""
   return `function (doc) {
@@ -177,15 +173,13 @@ describe("GHSA-rvhr-26g4-p2r8: CouchDB view map function injection", () => {
       const view = viewTemplate({
         field: "score",
         tableId: "table1",
-        filters: [
-          { key: "name", condition: "EQUALS", value: maliciousValue },
-        ],
+        filters: [{ key: "name", condition: "EQUALS", value: maliciousValue }],
       })
 
       // The value is JSON-stringified, so the quotes are escaped and
       // the injected code is treated as a harmless string literal.
       expect(view.map).not.toContain('require("child_process")')
-      expect(view.map).toContain("\\\"child_process\\\"")
+      expect(view.map).toContain('\\"child_process\\"')
     })
 
     it("escapes malicious filter.key so injected code is inert", () => {
@@ -215,9 +209,7 @@ describe("GHSA-rvhr-26g4-p2r8: CouchDB view map function injection", () => {
         viewTemplate({
           field: "score",
           tableId: "table1",
-          filters: [
-            { key: "name", condition: "EVIL" as any, value: "x" },
-          ],
+          filters: [{ key: "name", condition: "EVIL" as any, value: "x" }],
         })
       ).toThrow("Invalid filter condition")
     })
@@ -231,7 +223,9 @@ describe("GHSA-rvhr-26g4-p2r8: CouchDB view map function injection", () => {
 
       // The double-quote in the tableId is escaped, keeping while(true)
       // inside the string comparison value, not as executable code.
-      expect(view.map).toContain("doc.tableId === " + JSON.stringify(view.meta.tableId))
+      expect(view.map).toContain(
+        "doc.tableId === " + JSON.stringify(view.meta.tableId)
+      )
       // eslint-disable-next-line no-new-func
       const factory = new Function("emit", `return (${view.map})`)
       const mapFn = factory(() => {})
